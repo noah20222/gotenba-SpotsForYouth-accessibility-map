@@ -1,0 +1,1 @@
+# gotenba-SpotsForYouth-accessibility-map
