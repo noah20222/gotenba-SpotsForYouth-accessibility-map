@@ -1,19 +1,16 @@
 
 <!DOCTYPE html>
 <html lang="ja">
-
 <head>
 <meta charset="UTF-8">
-<meta name="viewport"
-content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 
-<title>御殿場市 公共・教育施設アクセシビリティ 500m</title>
+<title>御殿場市 公共・教育施設アクセシビリティ 125m</title>
 
 <link rel="stylesheet"
 href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 
 <style>
-
 html,body{
  margin:0;
  height:100%;
@@ -46,9 +43,7 @@ header small{
  font-size:13px;
 }
 
-.extra{
- background:#eaf0f6;
-}
+.extra{background:#eaf0f6}
 
 select{
  padding:6px;
@@ -147,22 +142,18 @@ button{
  width:100%;
 }
 
-#helpPanel th,
-#helpPanel td{
+#helpPanel th,#helpPanel td{
  border:1px solid #ccc;
  padding:6px;
 }
 
-#helpPanel th{
- background:#eaf0f6;
-}
+#helpPanel th{background:#eaf0f6}
 
 @media(max-width:700px){
  #map{height:65vh}
  #helpPanel{left:3%;width:94%}
  .legend{max-height:30vh;font-size:11px}
 }
-
 </style>
 </head>
 
@@ -171,7 +162,7 @@ button{
 <header>
 御殿場市 公共・教育施設アクセシビリティマップ
 <small>
-500mメッシュ｜
+125mメッシュ・人口1人以上｜
 高校・図書館・プール・体育館｜
 富士急バス＋小田急ハイウェイバス＋JR御殿場線｜
 試験分析
@@ -200,7 +191,7 @@ button{
 
 <label>
 <input id="meshes" type="checkbox" checked>
-500mメッシュ
+125mメッシュ
 </label>
 
 <label>
@@ -226,20 +217,16 @@ JR御殿場線
 </div>
 
 <div class="extra">
-
 <label>
 <b>メッシュ透過度</b>
-<input type="range"
-id="meshOpacity"
-min="0" max="100"
-value="30" step="5">
+<input type="range" id="meshOpacity"
+min="0" max="100" value="30" step="5">
 <span id="opacityValue">30%</span>
 </label>
 
 <button id="openHelp">
 分析条件・指標定義
 </button>
-
 </div>
 
 <div id="info">データ読み込み中...</div>
@@ -257,9 +244,8 @@ value="30" step="5">
 <h2>分析条件・指標定義</h2>
 
 <h3>分析概要</h3>
-
 <p>
-御殿場市の500mメッシュ重心から、
+人口1人以上の125mメッシュを対象に、
 高校・図書館・プール・体育館への
 アクセシビリティを評価する。
 </p>
@@ -306,7 +292,14 @@ value="30" step="5">
 </p>
 
 <p>
-道路接続不可は斜線表示とする。
+道路接続不可は白地に黒い斜線で表示する。
+</p>
+
+<h3>メッシュ単位の評価</h3>
+
+<p>
+対象施設の中から指標ごとに最も有利な値を採用する。
+指標によって対象施設が異なる場合がある。
 </p>
 
 <h3>注意事項</h3>
@@ -315,10 +308,12 @@ value="30" step="5">
 <li>JR御殿場線は推定GTFSを含む。</li>
 <li>道路接続は最近傍道路ノード方式。</li>
 <li>道路線分途中への仮想ノード追加は行っていない。</li>
+<li>高速道路等の徒歩通行不可リンクを自動除外していない。</li>
 <li>施設の開館時間・利用資格は考慮しない。</li>
 <li>施設がポリゴンの場合は代表点を使用する。</li>
-<li>往復判定は最速往路を基準とする。</li>
+<li>往復判定は最速往路を基準とする暫定評価。</li>
 <li>バス路線網はgotenba_bus_final.gpkgを参考表示する。</li>
+<li>人口NULLのメッシュは除外する。</li>
 <li>一般化所要時間は使用しない。</li>
 <li>本結果は試験分析である。</li>
 </ul>
@@ -387,14 +382,13 @@ const bases={
    attribution:"国土地理院"
   }
  )
-
 };
 
 let activeBase=bases.osm;
 activeBase.addTo(map);
 
 // ==========================================================
-// SVGレンダラー
+// SVGレンダラー・斜線パターン
 // ==========================================================
 
 const meshRenderer=L.svg({
@@ -402,8 +396,7 @@ const meshRenderer=L.svg({
 });
 
 const SVG_NS="http://www.w3.org/2000/svg";
-
-const PATTERN_ID="roadDisconnectedPattern500";
+const PATTERN_ID="roadDisconnectedPattern125Public";
 
 function ensureHatchPattern(){
 
@@ -497,7 +490,7 @@ const transferColors=[
 const UNREACHABLE_COLOR="#242424";
 
 // ==========================================================
-// 判定
+// 到達不可判定
 // ==========================================================
 
 function isRoadDisconnected(p){
@@ -635,6 +628,7 @@ function popup(p){
 
  return `
  <b>メッシュ ${escapeHtml(p.mesh_id)}</b><br>
+ 人口: ${escapeHtml(p.POP_T)}人<br>
  最短所要時間: ${value("best_min_time","分")}<br>
  最小乗換回数: ${value("best_transfer_min","回")}<br>
  到達可能率: ${value("best_reachable_rate","%")}<br>
@@ -745,9 +739,7 @@ function toggleLayer(id,layer){
   }
 
  }else{
-
   map.removeLayer(layer);
-
  }
 }
 
@@ -805,7 +797,7 @@ function render(){
 
   layer.setStyle({
    color:"#666666",
-   weight:.5,
+   weight:.4,
    fillColor:colorFor(p,metric),
    fillOpacity:meshOpacity
   });
@@ -887,7 +879,6 @@ document.getElementById("openHelp").onclick=()=>{
 };
 
 document.getElementById("closeHelp").onclick=closeHelp;
-
 document.getElementById("helpOverlay").onclick=closeHelp;
 
 // ==========================================================
@@ -1046,7 +1037,8 @@ fetch("./data.json?t="+Date.now(),{
 
  document.getElementById("info").textContent=
   "評価日: "+d.metadata.date+
-  " ｜500mメッシュ: "+d.meshes.features.length+
+  " ｜125mメッシュ: "+d.meshes.features.length+
+  " ｜人口: "+Number(d.metadata.population).toLocaleString()+"人"+
   " ｜対象施設: "+d.facilities.features.length+
   " ｜富士急: "+d.metadata.fuji_trips+"便"+
   " ｜小田急: "+d.metadata.odakyu_trips+"便"+
