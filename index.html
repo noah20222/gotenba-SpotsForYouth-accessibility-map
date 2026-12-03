@@ -36,7 +36,7 @@ header small{
 .toolbar,.extra{
  display:flex;
  flex-wrap:wrap;
- gap:15px;
+ gap:12px;
  padding:10px 14px;
  align-items:center;
  background:#f3f6fa;
@@ -165,7 +165,7 @@ button{
 125mメッシュ・人口1人以上｜
 高校・図書館・プール・体育館｜
 富士急バス＋小田急ハイウェイバス＋JR御殿場線｜
-試験分析 v11.16
+許可停留所限定・試験分析 v11.17
 </small>
 </header>
 
@@ -191,6 +191,7 @@ button{
 
 <label><input id="meshes" type="checkbox" checked>125mメッシュ</label>
 <label><input id="facilities" type="checkbox" checked>対象施設</label>
+<label><input id="allowedStops" type="checkbox">許可停留所</label>
 <label><input id="busRoutes" type="checkbox">バス路線網</label>
 <label><input id="railRoutes" type="checkbox">JR御殿場線</label>
 <label><input id="urbanArea" type="checkbox" checked>都市計画区域</label>
@@ -224,6 +225,18 @@ min="0" max="100" value="30" step="5">
 人口1人以上の125mメッシュを対象に、
 高校・図書館・プール・体育館への
 アクセシビリティを評価する。
+</p>
+
+<h3>許可停留所の制限</h3>
+<p>
+バスマップ停留所_御殿場周辺.gpkgと
+名称・位置が一致するバス停のみ、
+乗車・降車・徒歩乗換に利用する。
+</p>
+<p>
+一致しないバス停での乗降は禁止する。
+ただし、同一便で通過することは認める。
+JR御殿場線の駅は従来どおり利用する。
 </p>
 
 <h3>分析条件</h3>
@@ -261,12 +274,6 @@ min="0" max="100" value="30" step="5">
 道路接続不可は白地に黒い斜線で表示する。
 </p>
 
-<h3>メッシュ単位の評価</h3>
-<p>
-対象施設の中から指標ごとに最も有利な値を採用する。
-指標によって対象施設が異なる場合がある。
-</p>
-
 <h3>注意事項</h3>
 <ul>
 <li>JR御殿場線は推定GTFSを含む。</li>
@@ -296,7 +303,8 @@ const map=L.map("map",{
  ["busPane",430],
  ["railPane",440],
  ["urbanPane",445],
- ["facilityPane",450]
+ ["facilityPane",450],
+ ["stopPane",460]
 ].forEach(([name,z])=>{
  map.createPane(name);
  map.getPane(name).style.zIndex=z;
@@ -373,6 +381,7 @@ let meshLayer=L.geoJSON(null,{
 });
 
 let facilityLayer=L.geoJSON(null);
+let allowedStopLayer=L.geoJSON(null);
 let busRouteLayer=L.geoJSON(null);
 let railRouteLayer=L.geoJSON(null);
 let urbanLayer=L.geoJSON(null);
@@ -659,6 +668,7 @@ document.getElementById("meshOpacity")
 [
  ["meshes",()=>render()],
  ["facilities",()=>toggleLayer("facilities",facilityLayer)],
+ ["allowedStops",()=>toggleLayer("allowedStops",allowedStopLayer)],
  ["busRoutes",()=>toggleLayer("busRoutes",busRouteLayer)],
  ["railRoutes",()=>toggleLayer("railRoutes",railRouteLayer)],
  ["urbanArea",()=>toggleLayer("urbanArea",urbanLayer)]
@@ -780,7 +790,31 @@ fetch("./data.json?t="+Date.now(),{
   }
  });
 
+ allowedStopLayer=L.geoJSON(d.allowed_stops,{
+  pane:"stopPane",
+
+  pointToLayer:(f,latlng)=>
+   L.circleMarker(latlng,{
+    pane:"stopPane",
+    radius:4,
+    color:"#006400",
+    fillColor:"#00ff66",
+    fillOpacity:1,
+    weight:1
+   }),
+
+  onEachFeature:(f,l)=>{
+   const p=f.properties||{};
+
+   l.bindTooltip(
+    String(p.stop_name||"許可停留所"),
+    {sticky:true}
+   );
+  }
+ });
+
  toggleLayer("facilities",facilityLayer);
+ toggleLayer("allowedStops",allowedStopLayer);
  toggleLayer("urbanArea",urbanLayer);
  toggleLayer("busRoutes",busRouteLayer);
  toggleLayer("railRoutes",railRouteLayer);
@@ -790,9 +824,8 @@ fetch("./data.json?t="+Date.now(),{
   " ｜125mメッシュ: "+d.meshes.features.length+
   " ｜人口: "+Number(d.metadata.population).toLocaleString()+"人"+
   " ｜対象施設: "+d.facilities.features.length+
-  " ｜富士急: "+d.metadata.fuji_trips+"便"+
-  " ｜小田急: "+d.metadata.odakyu_trips+"便"+
-  " ｜JR: "+d.metadata.rail_trips+"便";
+  " ｜許可GTFS停留所: "+d.metadata.allowed_gtfs_stops+
+  " ｜除外GTFS停留所: "+d.metadata.excluded_gtfs_stops;
 
  render();
 
